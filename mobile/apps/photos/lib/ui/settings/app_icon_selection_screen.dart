@@ -1,3 +1,5 @@
+import "dart:io";
+
 import "package:ente_components/ente_components.dart";
 import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/components/loading_widget.dart";
@@ -148,7 +150,11 @@ class _AppIconTile extends StatelessWidget {
                       child: Image(
                         width: 60,
                         height: 60,
-                        image: AssetImage(appIcon.path),
+                        image: AssetImage(
+                          Platform.isIOS && appIcon == AppIcon.iconGreen
+                              ? "assets/launcher_icon/icon-j4k4.png"
+                              : appIcon.path,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
