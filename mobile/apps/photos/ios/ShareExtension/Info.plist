@@ -3,7 +3,7 @@
 <plist version="1.0">
   <dict>
     <key>AppGroupId</key>
-    <string>$(CUSTOM_GROUP_ID)</string>
+    <string>group.dev.j4k4.ente.photos.ShareExtension</string>
     <key>NSExtension</key>
     <dict>
       <key>NSExtensionAttributes</key>

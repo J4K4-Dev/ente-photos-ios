@@ -65,7 +65,7 @@ const kSearchSectionLimit = 9;
 
 const maxPickAssetLimit = 50;
 
-const iOSGroupIDMemory = "group.io.ente.frame.EnteMemoryWidget";
+const iOSGroupIDMemory = "group.dev.j4k4.ente.photos.EnteMemoryWidget";
 
 const blackThumbnailBase64 =
     '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEB'

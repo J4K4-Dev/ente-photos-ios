@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 import WidgetKit
 
-private let widgetGroupId = "group.io.ente.frame.EnteMemoryWidget"
+private let widgetGroupId = "group.dev.j4k4.ente.photos.EnteMemoryWidget"
 
 struct Provider: TimelineProvider {
     let minutes = 15

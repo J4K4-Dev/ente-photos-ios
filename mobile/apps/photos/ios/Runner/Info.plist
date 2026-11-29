@@ -17,6 +17,8 @@
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
+		<key>CFBundleDisplayName</key>
+		<string>$(APP_DISPLAY_NAME)</string>
 		<key>CFBundleName</key>
 		<string>$(APP_DISPLAY_NAME)</string>
 		<key>CFBundlePackageType</key>
@@ -30,7 +32,7 @@
 		<key>FlutterDeepLinkingEnabled</key>
 		<false/>
 		<key>AppGroupId</key>
-		<string>$(CUSTOM_GROUP_ID)</string>
+		<string>group.dev.j4k4.ente.photos.ShareExtension</string>
 		<key>CFBundleURLTypes</key>
 		<array>
 			<dict>
@@ -48,7 +50,7 @@
 				<string>io.ente.frame</string>
 				<key>CFBundleURLSchemes</key>
 				<array>
-					<string>ente</string>
+					<string>entej4k4</string>
 				</array>
 			</dict>
 			<dict>

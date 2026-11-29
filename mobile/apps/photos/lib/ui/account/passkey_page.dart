@@ -1,5 +1,6 @@
 import "dart:async";
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import "package:app_links/app_links.dart";
@@ -57,7 +58,7 @@ class _PasskeyPageState extends State<PasskeyPage> {
     await launchUrlString(
       "${widget.accountsUrl}/passkeys/verify?"
       "passkeySessionID=${widget.sessionID}"
-      "&redirect=ente://passkey"
+      "&redirect=${Platform.isIOS ? 'entej4k4' : 'ente'}://passkey"
       "&clientPackage=io.ente.photos",
       mode: LaunchMode.externalApplication,
     );
@@ -109,7 +110,10 @@ class _PasskeyPageState extends State<PasskeyPage> {
     }
     final link = uri.toString();
     try {
-      if (mounted && link.toLowerCase().startsWith("ente://passkey")) {
+      if (mounted &&
+          link.toLowerCase().startsWith(
+            "${Platform.isIOS ? 'entej4k4' : 'ente'}://passkey",
+          )) {
         if (Configuration.instance.isLoggedIn()) {
           _logger.info('ignored deeplink: already configured');
           showToast(context, context.strings.accountIsAlreadyConfigured);

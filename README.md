@@ -1,3 +1,6 @@
+> **Ente J4K4:** This fork builds a separate iOS Photos app for `ente.j4k4.dev`,
+> installable beside the official app. See [iOS build and TestFlight instructions](J4K4-IOS.md).
+
 <div align="center">
 
 <img src=".github/assets/ente-rocketship.png" width="400"/>
