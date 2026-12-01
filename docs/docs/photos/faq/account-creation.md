@@ -43,6 +43,12 @@ Yes. Ente Photos is also available on the web at [photos.ente.com](https://photo
 
 You don't need to install anything - just log in with your email and password.
 
+### Can I use Ente Photos on a Chromebook? {#chromebook}
+
+There's no separate Ente Photos app made for ChromeOS. On a Chromebook, use the web app at [photos.ente.com](https://photos.ente.com) and sign in with your Ente account.
+
+If your Chromebook can install Android apps, you may also find Ente Photos in the Google Play Store. It only appears there if Google Play lists it as compatible with your Chromebook.
+
 ### Why is the latest version not available on F-Droid? {#fdroid-delay}
 
 Releases over F-Droid are generally slower than other stores since they run their own build servers. The latest updates are usually available within 2 weeks of release.
@@ -228,6 +234,18 @@ Warning: if you use the same account in Ente Auth, enabling 2FA in Ente Photos a
 
 Learn more in our [Security and Privacy FAQ](/photos/faq/security-and-privacy).
 
+### Why does Ente reject my codes when I set up two-factor authentication? {#2fa-setup-code-rejected}
+
+You can use any authenticator app that supports time-based codes (TOTP), such as Ente Auth, KeePassDX or Aegis. If Ente keeps saying the code is wrong while you set up 2FA, check these:
+
+- **The setup has expired.** Each 2FA setup is valid for 10 minutes, even if the setup screen is still open. After that, codes from the QR code or secret you added are rejected. Close the setup screen, open `Settings > Security > Two-factor` again, add the new QR code or secret to your authenticator as a new entry, and enter a code from that entry within 10 minutes.
+- **The code changed.** Each code is valid for about 30 seconds. Enter the code currently shown, not one that has just changed.
+- **Your device's clock is off.** Codes depend on the time. Turn on automatic date and time on the device that runs your authenticator app.
+
+Two-factor authentication is turned on only once Ente accepts a code, so restarting the setup does not change your password or sign you out. Once setup works, delete the old, unused entries for your Ente account from your authenticator app.
+
+If you use the same Ente account in Ente Auth, read [Enteception](/auth/faq/enteception/) before storing your Ente 2FA code inside Ente Auth.
+
 ### Can I use passkeys instead of passwords? {#use-passkeys}
 
 Passkeys serve as a second factor (2FA) for your Ente account, not as a replacement for your password. When you add a passkey to your account, it will be used instead of TOTP codes for two-factor authentication.
@@ -291,3 +309,7 @@ Check whether you may have signed up using:
 If you have a paid account, also check how the payment was made. App Store and Stripe payments can help identify which account was used.
 
 An App Store purchase may already be linked to a different Ente account. Making another purchase does not transfer that subscription or its storage to the account you are currently using. If the purchase appears on the wrong account, contact [support@ente.com](mailto:support@ente.com) so we can check the association before you buy again.
+
+### Why does Ente say "Account setup incomplete"? {#account-setup-incomplete}
+
+You started creating an account with this email but didn't finish, for example before you set a password and saved your recovery key. Tap **Sign up**, enter the same email and complete the steps.

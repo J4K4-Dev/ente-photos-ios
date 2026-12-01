@@ -1,7 +1,7 @@
 # Ente J4K4 for iOS
 
 Personal fork of [Ente Photos](https://github.com/ente-io/ente), based on
-`photos-v1.3.70`. The upstream AGPL license and copyright notices are retained.
+`photos-v1.3.71`. The upstream AGPL license and copyright notices are retained.
 This is not an official Ente release.
 
 The app installs beside the official Ente Photos app. Each installation has
@@ -49,7 +49,7 @@ Connect before each upload. TestFlight builds expire after 90 days.
 ```sh
 BUILD_NUMBER=1 # Replace with the next unused App Store Connect build number.
 flutter build ios --release --config-only --no-codesign \
-  --build-name=1.3.70 --build-number="$BUILD_NUMBER" \
+  --build-name=1.3.71 --build-number="$BUILD_NUMBER" \
   --dart-define=endpoint=https://ente.j4k4.dev
 
 xcodebuild archive \
@@ -61,7 +61,7 @@ xcodebuild archive \
   -authenticationKeyID "$ASC_KEY_ID" \
   -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION=1.3.70
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" MARKETING_VERSION=1.3.71
 ```
 
 Verify `codesign -d --entitlements :-` and the embedded provisioning profile for
