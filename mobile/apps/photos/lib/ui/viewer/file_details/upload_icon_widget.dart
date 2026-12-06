@@ -14,6 +14,7 @@ import "package:photos/events/files_updated_event.dart";
 import "package:photos/events/sync_finished_event.dart";
 import 'package:photos/models/file/file.dart';
 import "package:photos/models/ignored_file.dart";
+import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
 import "package:photos/services/ignored_files_service.dart";
 import "package:photos/services/sync/remote_sync_service.dart";
@@ -169,7 +170,32 @@ class _UpdateIconWidgetState extends State<UploadIconWidget> {
                 await RemoteSyncService.instance.whiteListVideoForUpload(
                   widget.file,
                 );
-                RemoteSyncService.instance.sync().ignore();
+                if (backupSettings.remoteMode) {
+                  if (mounted) {
+                    setState(() => isBeingUploaded = true);
+                  }
+                  try {
+                    await RemoteSyncService.instance.uploadSelectedFile(
+                      widget.file,
+                      widget.file.collectionID!,
+                    );
+                  } catch (error, stack) {
+                    _logger.warning("Manual upload failed", error, stack);
+                    if (mounted) {
+                      setState(() => isBeingUploaded = false);
+                    }
+                    if (context.mounted) {
+                      showShortToast(
+                        context,
+                        context.strings.somethingWentWrong,
+                      );
+                    }
+                    return;
+                  }
+                  return;
+                } else {
+                  RemoteSyncService.instance.sync().ignore();
+                }
                 if (mounted) {
                   setState(() {
                     isBeingUploaded = true;

@@ -6,8 +6,15 @@ class BackupSettings {
   static const _keyShouldBackupOverMobileData =
       "should_backup_over_mobile_data";
   static const _keyShouldBackupVideos = "should_backup_videos";
+  static const _keyRemoteMode = "remote_mode";
 
   final SharedPreferences _preferences;
+
+  bool get remoteMode => _preferences.getBool(_keyRemoteMode) ?? false;
+
+  Future<void> setRemoteMode(bool value) async {
+    await _preferences.setBool(_keyRemoteMode, value);
+  }
 
   bool shouldBackupOverMobileData() {
     return _preferences.getBool(_keyShouldBackupOverMobileData) ?? false;

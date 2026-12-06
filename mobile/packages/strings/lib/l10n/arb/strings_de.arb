@@ -1,4 +1,8 @@
 {
+  "remoteMode": "Remote mode",
+  "remoteModeDescription": "Nur manuell synchronisieren und hochladen.",
+  "remoteModeSyncNow": "Jetzt synchronisieren",
+  "remoteModeSyncNowDescription": "Mediathek aktualisieren und ausgewählte Ordner einmal sichern, auch im Remote mode.",
   "bringMemoriesTogether": "Führe deine Erinnerungen zusammen",
   "@bringMemoriesTogether": {
     "description": "Title on the Local Gallery photo permission screen"

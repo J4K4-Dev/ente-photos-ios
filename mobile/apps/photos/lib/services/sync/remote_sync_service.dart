@@ -58,6 +58,7 @@ class RemoteSyncService {
   late SharedPreferences _prefs;
   Completer<void>? _existingSync;
   bool _isExistingSyncSilent = false;
+  bool _isExistingSyncManual = false;
   StreamSubscription<LocalPhotosUpdatedEvent>? _localPhotosUpdatedSubscription;
 
   bool _hasCleanupStaleEntry = false;
@@ -105,13 +106,26 @@ class RemoteSyncService {
                 await sync();
               } on DeviceStorageFullError catch (e) {
                 Bus.instance.fire(SyncStatusUpdate(SyncStatus.error, error: e));
+              } on SyncStopRequestedError {
+                Bus.instance.fire(
+                  SyncStatusUpdate(SyncStatus.completedBackup, wasStopped: true),
+                );
               }
             }
           }
         });
   }
 
-  Future<void> sync({bool silently = false}) async {
+  bool get isAutomaticSyncPaused =>
+      _existingSync != null &&
+      !_isExistingSyncManual &&
+      backupSettings.remoteMode;
+
+  Future<void> sync({bool silently = false, bool manual = false}) async {
+    if (backupSettings.remoteMode && !manual) {
+      _logger.info("Remote mode: skipping automatic remote sync");
+      return;
+    }
     if (!_config.hasConfiguredAccount()) {
       _logger.info("Skipping remote sync since account is not configured");
       return;
@@ -125,6 +139,10 @@ class RemoteSyncService {
       return;
     }
     if (_existingSync != null) {
+      if (manual && isAutomaticSyncPaused) {
+        await _existingSync!.future;
+        return sync(silently: silently, manual: true);
+      }
       _logger.info("Remote sync already in progress, skipping");
       // A visible request upgrades an in-flight silent sync.
       if (_isExistingSyncSilent && !silently) {
@@ -134,6 +152,7 @@ class RemoteSyncService {
     }
     _existingSync = Completer<void>();
     _isExistingSyncSilent = silently;
+    _isExistingSyncManual = manual;
     _logger.info(
       "Starting remote sync " +
           (silently ? "silently" : " with status updates"),
@@ -173,6 +192,9 @@ class RemoteSyncService {
       if (!canPrepareUploadsInBackground) {
         throw WiFiUnavailableError();
       }
+      if (isAutomaticSyncPaused) {
+        throw SyncStopRequestedError();
+      }
 
       final filesToBeUploaded = await _getFilesToBeUploaded();
       final hasUploadedFiles = await _uploadFiles(filesToBeUploaded);
@@ -192,7 +214,7 @@ class RemoteSyncService {
         final hasMoreFilesToBackup = (await _getFilesToBeUploaded()).isNotEmpty;
         _logger.info("hasMoreFilesToBackup?" + hasMoreFilesToBackup.toString());
         if (hasMoreFilesToBackup) {
-          await sync();
+          await sync(manual: manual);
         } else {
           _logger.info("Fire backup completed event");
           Bus.instance.fire(SyncStatusUpdate(SyncStatus.completedBackup));
@@ -231,11 +253,20 @@ class RemoteSyncService {
       }
     } finally {
       _isExistingSyncSilent = false;
+      _isExistingSyncManual = false;
     }
   }
 
   bool isFirstRemoteSyncDone() {
     return _prefs.containsKey(_isFirstRemoteSyncDone);
+  }
+
+  Future<EnteFile> uploadSelectedFile(EnteFile file, int collectionID) async {
+    final uploaded = await _uploader.forceUpload(file, collectionID);
+    Bus.instance.fire(
+      CollectionUpdatedEvent(collectionID, [uploaded], "fileUpload"),
+    );
+    return uploaded;
   }
 
   Future<bool> whiteListVideoForUpload(EnteFile file) =>

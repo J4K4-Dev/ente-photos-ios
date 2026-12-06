@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photos/core/configuration.dart';
@@ -29,8 +30,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class SyncService {
   final _logger = Logger("SyncService");
   final largeBackupSessionTracker = LargeBackupSessionTracker();
-  final _localSyncService = LocalSyncService.instance;
-  final _remoteSyncService = RemoteSyncService.instance;
+  final LocalSyncService _localSyncService;
+  final RemoteSyncService _remoteSyncService;
   final _uploader = FileUploader.instance;
   bool _syncStopRequested = false;
   Completer<bool>? _existingSync;
@@ -41,7 +42,19 @@ class SyncService {
   static const kLastStorageLimitExceededNotificationPushTime =
       "last_storage_limit_exceeded_notification_push_time";
 
-  SyncService._privateConstructor();
+  SyncService._privateConstructor()
+    : _localSyncService = LocalSyncService.instance,
+      _remoteSyncService = RemoteSyncService.instance;
+
+  @visibleForTesting
+  SyncService.forTesting({
+    required LocalSyncService localSyncService,
+    required RemoteSyncService remoteSyncService,
+    required SharedPreferences preferences,
+  }) : _localSyncService = localSyncService,
+       _remoteSyncService = remoteSyncService,
+       _prefs = preferences,
+       _isInitialized = true;
 
   static final SyncService instance = SyncService._privateConstructor();
 
@@ -118,12 +131,20 @@ class SyncService {
     return _existingSync?.future ?? Future.value(true);
   }
 
-  Future<bool> sync() async {
+  Future<bool> sync({bool manual = false}) async {
     if (!_isInitialized) {
       _logger.warning("Sync requested before init, skipping");
       return false;
     }
+    if (backupSettings.remoteMode && !manual) {
+      _logger.info("Remote mode: skipping automatic sync");
+      return false;
+    }
     if (_existingSync != null) {
+      if (manual && backupSettings.remoteMode) {
+        await _existingSync!.future;
+        return sync(manual: true);
+      }
       _logger.warning("Sync already in progress, skipping.");
       return _existingSync!.future;
     }
@@ -131,7 +152,7 @@ class SyncService {
     _existingSync = Completer<bool>();
     bool successful = false;
     try {
-      await _doSync();
+      await _doSync(manual: manual);
       if (_lastSyncStatusEvent != null &&
           _lastSyncStatusEvent!.status !=
               SyncStatus.completedFirstGalleryImport &&
@@ -203,8 +224,9 @@ class SyncService {
     _syncStopRequested = true;
   }
 
-  bool shouldStopSync() {
-    return _syncStopRequested;
+  bool shouldStopSync({bool manual = false}) {
+    return _syncStopRequested ||
+        (!manual && _remoteSyncService.isAutomaticSyncPaused);
   }
 
   bool isSyncInProgress() {
@@ -235,7 +257,7 @@ class SyncService {
     }, UserCancelledUploadError());
   }
 
-  Future<void> _doSync() async {
+  Future<void> _doSync({required bool manual}) async {
     _logger.info("[SYNC] Starting local sync");
     await _localSyncService.sync();
     if (isLocalGalleryMode) {
@@ -265,12 +287,12 @@ class SyncService {
 
     if (allowRemoteSync) {
       _logger.info("[SYNC] Starting remote sync");
-      await _remoteSyncService.sync();
+      await _remoteSyncService.sync(manual: manual);
 
       final shouldSync = await _localSyncService.syncAll();
       if (shouldSync) {
         _logger.info("[SYNC] Starting second remote sync");
-        await _remoteSyncService.sync();
+        await _remoteSyncService.sync(manual: manual);
       }
 
       if (!isProcessBg) {

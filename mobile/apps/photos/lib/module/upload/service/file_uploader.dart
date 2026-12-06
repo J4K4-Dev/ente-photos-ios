@@ -669,7 +669,7 @@ class FileUploader {
       final metadataDecryptionHeader = CryptoUtil.bin2base64(
         encryptedMetadataResult.header!,
       );
-      if (SyncService.instance.shouldStopSync()) {
+      if (SyncService.instance.shouldStopSync(manual: forcedUpload)) {
         throw SyncStopRequestedError();
       }
       final stillLocked = await _uploadLocks.isLocked(

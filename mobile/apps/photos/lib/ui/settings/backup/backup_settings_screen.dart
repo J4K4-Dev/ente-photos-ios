@@ -28,6 +28,34 @@ class BackupSettingsScreen extends StatelessWidget {
     return SettingsPageScaffold(
       title: l10n.backupSettings,
       children: [
+        MenuComponent(
+          title: l10n.remoteMode,
+          subtitle: l10n.remoteModeDescription,
+          trailing: ToggleSwitchComponent.async(
+            value: () => backupSettings.remoteMode,
+            onChanged: () async {
+              await backupSettings.setRemoteMode(!backupSettings.remoteMode);
+              if (!backupSettings.remoteMode) {
+                SyncService.instance.sync().ignore();
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        MenuComponent(
+          title: l10n.remoteModeSyncNow,
+          subtitle: l10n.remoteModeSyncNowDescription,
+          onTap: () async {
+            final success = await SyncService.instance.sync(manual: true);
+            if (!success && context.mounted) {
+              await showGenericErrorDialog(
+                context: context,
+                error: StateError("Sync did not complete"),
+              );
+            }
+          },
+        ),
+        const SizedBox(height: 8),
         _toggleItem(
           context,
           title: l10n.backupOverMobileData,

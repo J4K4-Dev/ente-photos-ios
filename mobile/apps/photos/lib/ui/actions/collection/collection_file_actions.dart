@@ -15,6 +15,7 @@ import 'package:photos/models/collection/collection.dart';
 import 'package:photos/models/file/file.dart';
 import 'package:photos/models/selected_files.dart';
 import "package:photos/module/upload/service/file_uploader.dart";
+import "package:photos/service_locator.dart";
 import "package:photos/services/collections_service.dart";
 import 'package:photos/services/favorites_service.dart';
 import "package:photos/services/ignored_files_service.dart";
@@ -154,6 +155,13 @@ extension CollectionFileActions on CollectionActions {
               );
               files.add(uploadedFile);
             }
+          } else if (backupSettings.remoteMode) {
+            for (final file in filesPendingUpload) {
+              await RemoteSyncService.instance.uploadSelectedFile(
+                file,
+                collection.id,
+              );
+            }
           } else {
             for (final file in filesPendingUpload) {
               file.collectionID = collection.id;
@@ -277,6 +285,13 @@ extension CollectionFileActions on CollectionActions {
               uncat.id,
             );
             files.add(uploadedFile);
+          }
+        } else if (backupSettings.remoteMode) {
+          for (final file in filesPendingUpload) {
+            await RemoteSyncService.instance.uploadSelectedFile(
+              file,
+              collectionID,
+            );
           }
         } else {
           for (final file in filesPendingUpload) {

@@ -1,4 +1,8 @@
 {
+  "remoteMode": "Remote mode",
+  "remoteModeDescription": "Disable automatic sync. Manual uploads remain available.",
+  "remoteModeSyncNow": "Sync now",
+  "remoteModeSyncNowDescription": "Refresh your library and back up selected folders once, even in Remote mode.",
   "allCleanedUp": "All cleaned up!",
   "collectionCount": "{count, plural, one{{count} collection} other{{count} collections}}",
   "@collectionCount": {
