@@ -14,6 +14,7 @@ import "package:photos/core/event_bus.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/events/local_photos_updated_event.dart";
 import "package:photos/models/file/file.dart";
+import "package:photos/models/file/file_type.dart";
 import "package:photos/models/location/location.dart";
 import "package:photos/module/metadata/local_file.dart";
 import "package:photos/service_locator.dart";
@@ -24,6 +25,7 @@ import "package:photos/ui/common/photo_library_add_permission.dart";
 import "package:photos/ui/notification/toast.dart";
 import "package:photos/ui/tools/editor/export_video_service.dart";
 import "package:photos/ui/tools/editor/native_video_export_service.dart";
+import "package:photos/ui/tools/editor/remote_mode_edit.dart";
 import 'package:photos/ui/tools/editor/video_crop_page.dart';
 import "package:photos/ui/tools/editor/video_crop_util.dart";
 import "package:photos/ui/tools/editor/video_editor/video_editor_app_bar.dart";
@@ -244,7 +246,10 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
   }
 
   void exportVideo() async {
-    if (!await ensurePhotoLibraryAddPermission(context)) return;
+    if (!backupSettings.remoteMode &&
+        !await ensurePhotoLibraryAddPermission(context)) {
+      return;
+    }
     if (!mounted) return;
 
     final shouldUseNative = flagService.internalUser
@@ -425,22 +430,35 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
           "_edited_" +
           DateTime.now().microsecondsSinceEpoch.toString() +
           ".mp4";
-      final galleryTitle = await getMediaStoreCompatibleTitle(fileName);
-
-      // Insert the edited file before asset notifications trigger a sync.
-      await PhotoManager.stopChangeNotify();
-      notificationsStopped = true;
+      final remoteMode = backupSettings.remoteMode;
 
       try {
-        final AssetEntity newAsset = await (PhotoManager.editor.saveVideo(
-          result,
-          title: galleryTitle,
-        ));
+        final EnteFile newFile;
+        if (remoteMode) {
+          newFile = await saveEditToAppSandbox(
+            title: fileName,
+            extension: ".mp4",
+            fileType: FileType.video,
+            write: (target) => result.copy(target.path),
+          );
+          newFile.duration = _controller!.editedDuration.inSeconds;
+          newFile.collectionID = await remoteModeEditCollectionID(widget.file);
+        } else {
+          final galleryTitle = await getMediaStoreCompatibleTitle(fileName);
 
-        final newFile = fileFromAsset(widget.file.deviceFolder ?? '', newAsset);
+          // Insert the edited file before asset notifications trigger a sync.
+          await PhotoManager.stopChangeNotify();
+          notificationsStopped = true;
+
+          final AssetEntity newAsset = await (PhotoManager.editor.saveVideo(
+            result,
+            title: galleryTitle,
+          ));
+          newFile = fileFromAsset(widget.file.deviceFolder ?? '', newAsset);
+          newFile.collectionID = widget.file.collectionID;
+        }
 
         newFile.creationTime = widget.file.creationTime;
-        newFile.collectionID = widget.file.collectionID;
         newFile.location = widget.file.location;
         if (!newFile.hasLocation && widget.file.localID != null) {
           final assetEntity = await widget.file.getAsset;
@@ -461,7 +479,11 @@ class _VideoEditorPageState extends State<VideoEditorPage> {
           LocalPhotosUpdatedEvent([newFile], source: "editSave"),
         );
 
-        SyncService.instance.sync().ignore();
+        if (remoteMode) {
+          uploadRemoteModeEdit(newFile).ignore();
+        } else {
+          SyncService.instance.sync().ignore();
+        }
 
         if (!mounted) return;
         showShortToast(context, context.strings.editsSaved);

@@ -16,8 +16,10 @@ import "package:photos/core/event_bus.dart";
 import "package:photos/db/files_db.dart";
 import "package:photos/events/local_photos_updated_event.dart";
 import 'package:photos/models/file/file.dart' as ente;
+import "package:photos/models/file/file_type.dart";
 import "package:photos/models/location/location.dart";
 import "package:photos/module/metadata/local_file.dart";
+import "package:photos/service_locator.dart";
 import "package:photos/services/sync/sync_service.dart";
 import "package:photos/ui/common/photo_library_add_permission.dart";
 import "package:photos/ui/components/action_sheet_widget.dart";
@@ -33,6 +35,7 @@ import "package:photos/ui/tools/editor/image_editor/image_editor_main_bottom_bar
 import "package:photos/ui/tools/editor/image_editor/image_editor_paint_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_text_bar.dart";
 import "package:photos/ui/tools/editor/image_editor/image_editor_tune_bar.dart";
+import "package:photos/ui/tools/editor/remote_mode_edit.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:photos/utils/dialog_util.dart";
 import "package:photos/utils/image_util.dart";
@@ -89,7 +92,8 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
   }
 
   Future<void> saveImage(ProImageEditorState editorState) async {
-    if (!await ensurePhotoLibraryAddPermission(context)) return;
+    final remoteMode = backupSettings.remoteMode;
+    if (!remoteMode && !await ensurePhotoLibraryAddPermission(context)) return;
     if (!mounted) return;
 
     final l10n = context.strings;
@@ -115,20 +119,33 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
           "_edited_" +
           DateTime.now().microsecondsSinceEpoch.toString() +
           ".JPEG";
-      // Insert into FilesDB before asset-change notifications resume.
-      await PhotoManager.stopChangeNotify();
-      hasStoppedChangeNotify = true;
-      final AssetEntity newAsset = await (PhotoManager.editor.saveImage(
-        bytes,
-        filename: fileName,
-      ));
-      final newFile = fileFromAsset(
-        widget.originalFile.deviceFolder ?? '',
-        newAsset,
-      );
+      final ente.EnteFile newFile;
+      if (remoteMode) {
+        newFile = await saveEditToAppSandbox(
+          title: fileName,
+          extension: path.extension(fileName),
+          fileType: FileType.image,
+          write: (target) => target.writeAsBytes(bytes, flush: true),
+        );
+        newFile.collectionID = await remoteModeEditCollectionID(
+          widget.originalFile,
+        );
+      } else {
+        // Insert into FilesDB before asset-change notifications resume.
+        await PhotoManager.stopChangeNotify();
+        hasStoppedChangeNotify = true;
+        final AssetEntity newAsset = await (PhotoManager.editor.saveImage(
+          bytes,
+          filename: fileName,
+        ));
+        newFile = fileFromAsset(
+          widget.originalFile.deviceFolder ?? '',
+          newAsset,
+        );
+        newFile.collectionID = widget.originalFile.collectionID;
+      }
 
       newFile.creationTime = widget.originalFile.creationTime;
-      newFile.collectionID = widget.originalFile.collectionID;
       newFile.location = widget.originalFile.location;
       if (!newFile.hasLocation && widget.originalFile.localID != null) {
         final assetEntity = await widget.originalFile.getAsset;
@@ -142,7 +159,11 @@ class _ImageEditorPageState extends State<ImageEditorPage> {
       }
       newFile.generatedID = await FilesDB.instance.insertAndGetId(newFile);
       Bus.instance.fire(LocalPhotosUpdatedEvent([newFile], source: "editSave"));
-      unawaited(SyncService.instance.sync());
+      unawaited(
+        remoteMode
+            ? uploadRemoteModeEdit(newFile)
+            : SyncService.instance.sync(),
+      );
       if (!mounted) {
         await dialog.hide();
         return;
