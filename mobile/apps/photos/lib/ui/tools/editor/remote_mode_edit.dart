@@ -28,6 +28,8 @@ Future<EnteFile> saveEditToAppSandbox({
     ..localID = sharedMediaIdentifier + sandboxID
     ..title = title
     ..fileType = fileType
+    // FilesDB requires it; a library save gets it from the new asset.
+    ..modificationTime = DateTime.now().microsecondsSinceEpoch
     ..metadataVersion = -1;
 }
 
