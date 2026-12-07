@@ -24,12 +24,15 @@ Future<EnteFile> saveEditToAppSandbox({
   await write(
     File(Configuration.instance.getSharedMediaDirectory() + "/" + sandboxID),
   );
+  final now = DateTime.now().microsecondsSinceEpoch;
   return EnteFile()
     ..localID = sharedMediaIdentifier + sandboxID
     ..title = title
     ..fileType = fileType
-    // FilesDB requires it; a library save gets it from the new asset.
-    ..modificationTime = DateTime.now().microsecondsSinceEpoch
+    // FilesDB requires both; a library save gets them from the new asset.
+    // Editors replace the creation time with the original's.
+    ..creationTime = now
+    ..modificationTime = now
     ..metadataVersion = -1;
 }
 

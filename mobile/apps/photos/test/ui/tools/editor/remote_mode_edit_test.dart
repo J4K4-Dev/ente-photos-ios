@@ -40,10 +40,8 @@ void main() {
         fileType: FileType.video,
         write: (target) => target.writeAsBytes([1, 2, 3]),
       );
-      // The editors copy these from the original before inserting.
-      edit
-        ..collectionID = 42
-        ..creationTime = 1700000000000000;
+      // Like a collage: only the album is set before inserting.
+      edit.collectionID = 42;
 
       edit.generatedID = await FilesDB.instance.insertAndGetId(edit);
 

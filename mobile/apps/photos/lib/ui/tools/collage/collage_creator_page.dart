@@ -4,8 +4,14 @@ import "package:flutter/material.dart";
 import "package:flutter_image_compress/flutter_image_compress.dart";
 import "package:logging/logging.dart";
 import "package:photo_manager/photo_manager.dart";
+import "package:photos/core/event_bus.dart";
+import "package:photos/db/files_db.dart";
+import "package:photos/events/local_photos_updated_event.dart";
 import 'package:photos/models/file/file.dart';
+import "package:photos/models/file/file_type.dart";
 import "package:photos/module/metadata/local_file.dart";
+import "package:photos/service_locator.dart";
+import "package:photos/services/collections_service.dart";
 import "package:photos/services/sync/sync_service.dart";
 import "package:photos/ui/common/photo_library_add_permission.dart";
 import "package:photos/ui/notification/toast.dart";
@@ -16,6 +22,7 @@ import "package:photos/ui/tools/collage/collage_with_four_items.dart";
 import "package:photos/ui/tools/collage/collage_with_six_items.dart";
 import "package:photos/ui/tools/collage/collage_with_three_items.dart";
 import "package:photos/ui/tools/collage/collage_with_two_items.dart";
+import "package:photos/ui/tools/editor/remote_mode_edit.dart";
 import "package:photos/ui/viewer/file/detail_page.dart";
 import "package:widgets_to_image/widgets_to_image.dart";
 
@@ -48,7 +55,8 @@ class _CollageCreatorPageState extends State<CollageCreatorPage> {
 
   Future<void> _saveCollage() async {
     if (_controller == null || _isSaving) return;
-    if (!await ensurePhotoLibraryAddPermission(context)) return;
+    final remoteMode = backupSettings.remoteMode;
+    if (!remoteMode && !await ensurePhotoLibraryAddPermission(context)) return;
 
     _clearSwapSelection?.call();
     await Future<void>.delayed(const Duration(milliseconds: 16));
@@ -70,20 +78,38 @@ class _CollageCreatorPageState extends State<CollageCreatorPage> {
           "ente_collage_" +
           DateTime.now().microsecondsSinceEpoch.toString() +
           ".jpeg";
-      final newAsset = await (PhotoManager.editor
-          .saveImage(
-            compressedBytes,
-            filename: fileName,
-            relativePath: "ente Collages",
-          )
-          .onError((err, st) async {
-            return await (PhotoManager.editor.saveImage(
+      final EnteFile newFile;
+      if (remoteMode) {
+        // A collage has no single source album, so it goes to Uncategorized.
+        newFile = await saveEditToAppSandbox(
+          title: fileName,
+          extension: ".jpeg",
+          fileType: FileType.image,
+          write: (target) => target.writeAsBytes(compressedBytes, flush: true),
+        );
+        newFile.collectionID =
+            (await CollectionsService.instance.getUncategorizedCollection()).id;
+        newFile.generatedID = await FilesDB.instance.insertAndGetId(newFile);
+        Bus.instance.fire(
+          LocalPhotosUpdatedEvent([newFile], source: "collageSave"),
+        );
+        uploadRemoteModeEdit(newFile).ignore();
+      } else {
+        final newAsset = await (PhotoManager.editor
+            .saveImage(
               compressedBytes,
               filename: fileName,
-            ));
-          }));
-      final newFile = fileFromAsset("ente Collages", newAsset);
-      SyncService.instance.sync().ignore();
+              relativePath: "ente Collages",
+            )
+            .onError((err, st) async {
+              return await (PhotoManager.editor.saveImage(
+                compressedBytes,
+                filename: fileName,
+              ));
+            }));
+        newFile = fileFromAsset("ente Collages", newAsset);
+        SyncService.instance.sync().ignore();
+      }
       if (!mounted) return;
       showShortToast(context, context.strings.collageSaved);
       replacePage(
