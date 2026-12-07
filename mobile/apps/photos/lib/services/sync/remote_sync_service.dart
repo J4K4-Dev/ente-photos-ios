@@ -108,7 +108,10 @@ class RemoteSyncService {
                 Bus.instance.fire(SyncStatusUpdate(SyncStatus.error, error: e));
               } on SyncStopRequestedError {
                 Bus.instance.fire(
-                  SyncStatusUpdate(SyncStatus.completedBackup, wasStopped: true),
+                  SyncStatusUpdate(
+                    SyncStatus.completedBackup,
+                    wasStopped: true,
+                  ),
                 );
               }
             }
