@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:dio_http2_adapter/dio_http2_adapter.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 import 'package:native_dio_adapter/native_dio_adapter.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -150,6 +151,17 @@ class _HttpSchemeFallbackAdapter implements HttpClientAdapter {
   }
 }
 
+@visibleForTesting
+HttpClientAdapter adaptiveHttpClientAdapterForTesting({
+  required HttpClientAdapter http2Adapter,
+  required HttpClientAdapter fallbackAdapter,
+}) => _AdaptiveHttpClientAdapter(
+  http2Adapter: http2Adapter,
+  fallbackAdapter: fallbackAdapter,
+  logger: Logger("NetworkClient"),
+  fallbackPolicy: _Http2FallbackPolicy(),
+);
+
 class _AdaptiveHttpClientAdapter implements HttpClientAdapter {
   _AdaptiveHttpClientAdapter({
     required HttpClientAdapter http2Adapter,
@@ -205,8 +217,29 @@ class _AdaptiveHttpClientAdapter implements HttpClientAdapter {
         );
         return _fallbackAdapter.fetch(options, requestStream, cancelFuture);
       }
+      // Requests without a body can be sent again once their HTTP/2
+      // connection closes under them.
+      if (requestStream == null && _isClosedHttp2ConnectionError(e)) {
+        _logHttp2UnsupportedOriginOnce(
+          logger: _logger,
+          fallbackPolicy: _fallbackPolicy,
+          uri: options.uri,
+          reason: "HTTP/2 connection closed during ${options.method} ($e)",
+        );
+        return _fallbackAdapter.fetch(options, requestStream, cancelFuture);
+      }
       Error.throwWithStackTrace(e, s);
     }
+  }
+
+  // package:http2 does not export its exception types through Dio, so match
+  // their messages: a connection closed by the peer, and a stream refused
+  // with GOAWAY that "can therefore be retried (on a new connection)".
+  bool _isClosedHttp2ConnectionError(Object e) {
+    final message = "${e is DioException ? e.error : e}";
+    return message.startsWith("HTTP/2 error: Connection error:") ||
+        (message.startsWith("StreamException(") &&
+            message.contains("can therefore be retried"));
   }
 
   @override

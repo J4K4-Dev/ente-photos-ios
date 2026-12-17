@@ -7,6 +7,8 @@ import "package:ente_strings/ente_strings.dart";
 import "package:ente_ui/utils/dialog_util.dart";
 import "package:flutter/material.dart";
 import "package:photo_manager/photo_manager.dart";
+import "package:photos/core/event_bus.dart";
+import "package:photos/events/sync_status_update_event.dart";
 import "package:photos/service_locator.dart";
 import "package:photos/services/sync/local_sync_service.dart";
 import "package:photos/services/sync/sync_service.dart";
@@ -48,9 +50,33 @@ class BackupSettingsScreen extends StatelessWidget {
           shouldSurfaceExecutionStates: true,
           shouldShowSuccessConfirmation: true,
           onTap: () async {
+            // A failed sync reports its reason only as a status event.
+            SyncStatusUpdate? failure;
+            final subscription = Bus.instance.on<SyncStatusUpdate>().listen((
+              event,
+            ) {
+              if (event.status == SyncStatus.error ||
+                  event.status == SyncStatus.paused ||
+                  event.wasStopped) {
+                failure = event;
+              }
+            });
             try {
-              if (!await SyncService.instance.sync(manual: true)) {
-                throw StateError("Sync did not complete");
+              final success = await SyncService.instance.sync(manual: true);
+              if (!success) {
+                // Lets status events fired just before the return arrive.
+                await Future<void>.value();
+                final event = failure;
+                throw StateError(
+                  event == null
+                      ? "Sync did not complete"
+                      : event.wasStopped
+                      ? "Sync was stopped"
+                      : event.error?.runtimeType.toString() ??
+                            (event.reason.isEmpty
+                                ? event.status.name
+                                : event.reason),
+                );
               }
             } catch (error) {
               if (context.mounted) {
@@ -58,6 +84,8 @@ class BackupSettingsScreen extends StatelessWidget {
               }
               // Stops the spinner without showing the success check.
               rethrow;
+            } finally {
+              subscription.cancel().ignore();
             }
           },
         ),
