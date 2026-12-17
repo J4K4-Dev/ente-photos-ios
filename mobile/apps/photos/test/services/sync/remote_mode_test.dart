@@ -88,6 +88,25 @@ void main() {
     },
   );
 
+  test('only manual remote syncs report download failures', () async {
+    app.isProcessBg = false;
+    addTearDown(() => app.isProcessBg = true);
+    // Tests run in debug mode, which otherwise counts as an internal user.
+    await prefs.setBool('ls.internal_user_disabled', true);
+    final collections = _Collections([])
+      ..error = const FormatException('bad metadata');
+    final service = RemoteSyncService.forTesting(
+      filesDB: _FilesDB(),
+      configuration: _Config([]),
+      collectionsService: collections,
+    )..init(prefs);
+    await service.sync();
+    await expectLater(
+      service.sync(manual: true),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
   test(
     'remote mode persists without changing folder or network preferences',
     () async {
@@ -211,6 +230,7 @@ class _Config extends Fake implements Configuration {
 class _Collections extends Fake implements CollectionsService {
   _Collections(this.steps);
   final List<String> steps;
+  Object error = UnauthorizedError();
 
   @override
   bool hasSyncedCollections() => true;
@@ -218,6 +238,6 @@ class _Collections extends Fake implements CollectionsService {
   @override
   Future<void> sync() async {
     steps.add('download');
-    throw UnauthorizedError();
+    throw error;
   }
 }

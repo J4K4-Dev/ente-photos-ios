@@ -244,7 +244,9 @@ class RemoteSyncService {
       _existingSync = null;
       _logger.warning("Error executing remote sync", e, s);
 
-      if (flagService.internalUser ||
+      // Manual syncs surface every failure to the person who started them.
+      if (manual ||
+          flagService.internalUser ||
           // The outer sync uses these errors to update UI state.
           {
             UnauthorizedError,

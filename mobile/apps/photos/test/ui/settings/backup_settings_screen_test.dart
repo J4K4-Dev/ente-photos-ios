@@ -62,10 +62,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<CupertinoSwitch>(toggle).value, isTrue);
         expect(BackupSettings(prefs).remoteMode, isTrue);
-        expect(
-          find.text(locale == 'en' ? 'Sync now' : 'Jetzt synchronisieren'),
-          findsOneWidget,
+        final syncNow = find.text(
+          locale == 'en' ? 'Sync now' : 'Jetzt synchronisieren',
         );
+        expect(syncNow, findsOneWidget);
+        // The sync service is not initialized here, so the sync fails.
+        await tester.tap(syncNow);
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Sync did not complete'), findsOneWidget);
+        await tester.tapAt(const Offset(10, 10));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         await tester.tap(toggle);
         await tester.pumpAndSettle();

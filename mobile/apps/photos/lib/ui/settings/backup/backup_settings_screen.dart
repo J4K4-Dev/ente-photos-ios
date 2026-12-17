@@ -45,13 +45,19 @@ class BackupSettingsScreen extends StatelessWidget {
         MenuComponent(
           title: l10n.remoteModeSyncNow,
           subtitle: l10n.remoteModeSyncNowDescription,
+          shouldSurfaceExecutionStates: true,
+          shouldShowSuccessConfirmation: true,
           onTap: () async {
-            final success = await SyncService.instance.sync(manual: true);
-            if (!success && context.mounted) {
-              await showGenericErrorDialog(
-                context: context,
-                error: StateError("Sync did not complete"),
-              );
+            try {
+              if (!await SyncService.instance.sync(manual: true)) {
+                throw StateError("Sync did not complete");
+              }
+            } catch (error) {
+              if (context.mounted) {
+                showErrorDialog(context, l10n.error, error.toString()).ignore();
+              }
+              // Stops the spinner without showing the success check.
+              rethrow;
             }
           },
         ),
