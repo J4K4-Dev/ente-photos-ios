@@ -1,6 +1,6 @@
 {
   "remoteMode": "Remote mode",
-  "remoteModeDescription": "Nur manuell synchronisieren und hochladen.",
+  "remoteModeDescription": "Änderungen automatisch laden. Nur manuell hochladen.",
   "remoteModeSyncNow": "Jetzt synchronisieren",
   "remoteModeSyncNowDescription": "Mediathek aktualisieren und ausgewählte Ordner einmal sichern, auch im Remote mode.",
   "bringMemoriesTogether": "Führe deine Erinnerungen zusammen",

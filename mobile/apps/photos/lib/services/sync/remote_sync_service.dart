@@ -124,11 +124,9 @@ class RemoteSyncService {
       !_isExistingSyncManual &&
       backupSettings.remoteMode;
 
+  // In Remote mode, automatic syncs only download remote changes; only manual
+  // syncs prepare and upload device files.
   Future<void> sync({bool silently = false, bool manual = false}) async {
-    if (backupSettings.remoteMode && !manual) {
-      _logger.info("Remote mode: skipping automatic remote sync");
-      return;
-    }
     if (!_config.hasConfiguredAccount()) {
       _logger.info("Skipping remote sync since account is not configured");
       return;
@@ -168,7 +166,9 @@ class RemoteSyncService {
       // First sync must pull the diff before marking uploads, or existing
       // remote files can be queued again.
       final bool hasSyncedBefore = _prefs.containsKey(_isFirstRemoteSyncDone);
-      if (hasSyncedBefore && canPrepareUploadsInBackground) {
+      if (hasSyncedBefore &&
+          canPrepareUploadsInBackground &&
+          !isAutomaticSyncPaused) {
         await syncDeviceCollectionFilesForUpload();
       }
       await _pullDiff();
@@ -183,7 +183,7 @@ class RemoteSyncService {
 
       if (!hasSyncedBefore) {
         await _prefs.setBool(_isFirstRemoteSyncDone, true);
-        if (canPrepareUploadsInBackground) {
+        if (canPrepareUploadsInBackground && !isAutomaticSyncPaused) {
           await syncDeviceCollectionFilesForUpload();
         }
       }
@@ -192,11 +192,14 @@ class RemoteSyncService {
         fileDataService.syncFDStatus().ignore();
       }
 
+      if (isAutomaticSyncPaused) {
+        _logger.info("Remote mode: skipping automatic uploads");
+        _existingSync?.complete();
+        _existingSync = null;
+        return;
+      }
       if (!canPrepareUploadsInBackground) {
         throw WiFiUnavailableError();
-      }
-      if (isAutomaticSyncPaused) {
-        throw SyncStopRequestedError();
       }
 
       final filesToBeUploaded = await _getFilesToBeUploaded();

@@ -1,6 +1,6 @@
 {
   "remoteMode": "Remote mode",
-  "remoteModeDescription": "Disable automatic sync. Manual uploads remain available.",
+  "remoteModeDescription": "Download changes automatically. Upload only manually.",
   "remoteModeSyncNow": "Sync now",
   "remoteModeSyncNowDescription": "Refresh your library and back up selected folders once, even in Remote mode.",
   "allCleanedUp": "All cleaned up!",

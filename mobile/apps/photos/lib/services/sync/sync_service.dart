@@ -136,10 +136,6 @@ class SyncService {
       _logger.warning("Sync requested before init, skipping");
       return false;
     }
-    if (backupSettings.remoteMode && !manual) {
-      _logger.info("Remote mode: skipping automatic sync");
-      return false;
-    }
     if (_existingSync != null) {
       if (manual && backupSettings.remoteMode) {
         await _existingSync!.future;
