@@ -2,6 +2,7 @@ import "dart:async";
 
 import 'package:logging/logging.dart';
 import 'package:media_extension/media_extension_action_types.dart';
+import "package:photos/core/network/network.dart";
 import "package:photos/db/ml/db.dart";
 import "package:shared_preferences/shared_preferences.dart";
 
@@ -33,6 +34,7 @@ class AppLifecycleService {
   void onAppInForeground(String reason) {
     _logger.info("App in foreground via $reason");
     isForeground = true;
+    NetworkClient.instance.resetHttp2Connections();
   }
 
   void onAppInBackground(String reason) {

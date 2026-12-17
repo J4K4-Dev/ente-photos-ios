@@ -22,6 +22,7 @@ class NetworkClient {
   late Dio _dio;
   late Dio _downloadDio;
   late Dio _enteDio;
+  final _adaptiveAdapters = <_AdaptiveHttpClientAdapter>[];
   StreamSubscription<EndpointUpdatedEvent>? _endpointUpdatedSubscription;
   static const kConnectTimeout = 15;
   static const _connectTimeout = Duration(seconds: kConnectTimeout);
@@ -30,6 +31,12 @@ class NetworkClient {
     PackageInfo packageInfo,
     SharedPreferences preferences,
   ) async {
+    // Services cache these clients, so a later init (each iOS background task
+    // in a surviving isolate) must keep them and only drop stale connections.
+    if (_adaptiveAdapters.isNotEmpty) {
+      resetHttp2Connections();
+      return;
+    }
     final endpointConfig = EndpointConfig(preferences);
     final String ua = await userAgent();
     final endpoint = endpointConfig.endpoint;
@@ -80,28 +87,37 @@ class NetworkClient {
     );
   }
 
+  /// Drops pooled HTTP/2 connections. Cloudflare closes idle ones while iOS
+  /// suspends the app, and the pool only notices after a request fails.
+  void resetHttp2Connections() {
+    for (final adapter in _adaptiveAdapters) {
+      adapter.resetHttp2();
+    }
+  }
+
   HttpClientAdapter _newAdaptiveHttpClientAdapter(Duration connectTimeout) {
     final fallbackAdapter = IOHttpClientAdapter();
     final fallbackPolicy = _http2FallbackPolicy;
-    final http2Adapter = Http2Adapter(
-      ConnectionManager(handshakeTimout: connectTimeout),
-      fallbackAdapter: fallbackAdapter,
-      onNotSupported: (options, requestStream, cancelFuture, exception) {
-        _logHttp2UnsupportedOriginOnce(
-          logger: _logger,
-          fallbackPolicy: fallbackPolicy,
-          uri: exception.uri,
-          reason: "HTTP/2 not supported for ${options.method}",
-        );
-        return fallbackAdapter.fetch(options, requestStream, cancelFuture);
-      },
-    );
-    return _AdaptiveHttpClientAdapter(
-      http2Adapter: http2Adapter,
+    final adapter = _AdaptiveHttpClientAdapter(
+      newHttp2Adapter: () => Http2Adapter(
+        ConnectionManager(handshakeTimout: connectTimeout),
+        fallbackAdapter: fallbackAdapter,
+        onNotSupported: (options, requestStream, cancelFuture, exception) {
+          _logHttp2UnsupportedOriginOnce(
+            logger: _logger,
+            fallbackPolicy: fallbackPolicy,
+            uri: exception.uri,
+            reason: "HTTP/2 not supported for ${options.method}",
+          );
+          return fallbackAdapter.fetch(options, requestStream, cancelFuture);
+        },
+      ),
       fallbackAdapter: fallbackAdapter,
       logger: _logger,
       fallbackPolicy: fallbackPolicy,
     );
+    _adaptiveAdapters.add(adapter);
+    return adapter;
   }
 
   HttpClientAdapter _newDownloadHttpClientAdapter(Duration connectTimeout) {
@@ -153,10 +169,10 @@ class _HttpSchemeFallbackAdapter implements HttpClientAdapter {
 
 @visibleForTesting
 HttpClientAdapter adaptiveHttpClientAdapterForTesting({
-  required HttpClientAdapter http2Adapter,
+  required HttpClientAdapter Function() newHttp2Adapter,
   required HttpClientAdapter fallbackAdapter,
 }) => _AdaptiveHttpClientAdapter(
-  http2Adapter: http2Adapter,
+  newHttp2Adapter: newHttp2Adapter,
   fallbackAdapter: fallbackAdapter,
   logger: Logger("NetworkClient"),
   fallbackPolicy: _Http2FallbackPolicy(),
@@ -164,16 +180,18 @@ HttpClientAdapter adaptiveHttpClientAdapterForTesting({
 
 class _AdaptiveHttpClientAdapter implements HttpClientAdapter {
   _AdaptiveHttpClientAdapter({
-    required HttpClientAdapter http2Adapter,
+    required HttpClientAdapter Function() newHttp2Adapter,
     required HttpClientAdapter fallbackAdapter,
     required Logger logger,
     required _Http2FallbackPolicy fallbackPolicy,
-  }) : _http2Adapter = http2Adapter,
+  }) : _newHttp2Adapter = newHttp2Adapter,
+       _http2Adapter = newHttp2Adapter(),
        _fallbackAdapter = fallbackAdapter,
        _logger = logger,
        _fallbackPolicy = fallbackPolicy;
 
-  final HttpClientAdapter _http2Adapter;
+  final HttpClientAdapter Function() _newHttp2Adapter;
+  HttpClientAdapter _http2Adapter;
   final HttpClientAdapter _fallbackAdapter;
   final Logger _logger;
   final _Http2FallbackPolicy _fallbackPolicy;
@@ -198,8 +216,9 @@ class _AdaptiveHttpClientAdapter implements HttpClientAdapter {
       return _fallbackAdapter.fetch(options, requestStream, cancelFuture);
     }
 
+    final http2Adapter = _http2Adapter;
     try {
-      return await _http2Adapter.fetch(options, requestStream, cancelFuture);
+      return await http2Adapter.fetch(options, requestStream, cancelFuture);
     } catch (e, s) {
       if (e is TimeoutException) {
         throw DioException.connectionTimeout(
@@ -217,19 +236,28 @@ class _AdaptiveHttpClientAdapter implements HttpClientAdapter {
         );
         return _fallbackAdapter.fetch(options, requestStream, cancelFuture);
       }
-      // Requests without a body can be sent again once their HTTP/2
-      // connection closes under them.
+      // The peer closed the connection before processing this request, so a
+      // request without a body can be sent once more on a new connection.
       if (requestStream == null && _isClosedHttp2ConnectionError(e)) {
-        _logHttp2UnsupportedOriginOnce(
-          logger: _logger,
-          fallbackPolicy: _fallbackPolicy,
-          uri: options.uri,
-          reason: "HTTP/2 connection closed during ${options.method} ($e)",
+        _logger.info(
+          "HTTP/2 connection closed during ${options.method}, "
+          "retrying on a new connection ($e)",
         );
-        return _fallbackAdapter.fetch(options, requestStream, cancelFuture);
+        // Requests that failed on the same stale pool reset it only once.
+        if (identical(_http2Adapter, http2Adapter)) {
+          resetHttp2();
+        }
+        return _http2Adapter.fetch(options, requestStream, cancelFuture);
       }
       Error.throwWithStackTrace(e, s);
     }
+  }
+
+  void resetHttp2() {
+    final stale = _http2Adapter;
+    _http2Adapter = _newHttp2Adapter();
+    // Lets requests still running on the old connections finish.
+    stale.close();
   }
 
   // package:http2 does not export its exception types through Dio, so match
