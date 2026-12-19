@@ -70,6 +70,12 @@ dependency_overrides:
       url: https://github.com/Baseflow/flutter_cache_manager.git
       ref: 54904e499a06d0364a2b3f4ca9789e5f829f1879
       path: flutter_cache_manager
+  # Hosted 2.3.1 with one fix in lib/src/hpack/hpack.dart: signal the peer's
+  # HPACK table size change (RFC 7541 Section 4.2). Without it, Cloudflare
+  # (HEADER_TABLE_SIZE=0) ends every HTTP/2 connection after its first request
+  # with COMPRESSION_ERROR. Upstream 3.2.1 still lacks the fix.
+  http2:
+    path: third_party/http2
   # 1.2.2 and 1.2.3 write secrets that GNOME Keyring cannot reload (#5589).
   flutter_secure_storage_linux: 1.2.1
   # Fixes an iOS AVFoundation crash for videos whose minFrameDuration is zero.
